@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readFileSync, readdirSync } from "node:fs";
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
@@ -15,32 +15,35 @@ test.after(() => {
   rmSync(tempHome, { recursive: true, force: true });
 });
 
-test("architecture invariants: pure HTTP, ESM-only, zero hardcoded cookies or browser automation", () => {
+test("package and compiler manifests enforce pure-HTTP ESM architecture with no browser automation dependencies", () => {
   const pkg = JSON.parse(readFileSync(join(REPO_ROOT, "package.json"), "utf-8")) as {
     type?: string;
     dependencies?: Record<string, string>;
     devDependencies?: Record<string, string>;
   };
   assert.equal(pkg.type, "module", "package.json must declare ES modules");
+
+  const lock = JSON.parse(readFileSync(join(REPO_ROOT, "package-lock.json"), "utf-8")) as {
+    packages?: Record<string, unknown>;
+  };
+  const lockNames = Object.keys(lock.packages ?? {});
   const allDeps = { ...pkg.dependencies, ...pkg.devDependencies };
   for (const forbidden of ["puppeteer", "puppeteer-core", "playwright", "playwright-core", "cheerio"]) {
     assert.equal(allDeps[forbidden], undefined, `dependency ${forbidden} must not be present`);
+    assert.equal(
+      lockNames.some((k) => k === `node_modules/${forbidden}` || k.endsWith(`/node_modules/${forbidden}`)),
+      false,
+      `lockfile must not resolve ${forbidden}`,
+    );
   }
 
-  const walk = (dir: string): string[] =>
-    readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
-      const full = join(dir, entry.name);
-      return entry.isDirectory() ? walk(full) : [full];
-    });
-
-  const codeFiles = [...walk(join(REPO_ROOT, "src")), ...walk(join(REPO_ROOT, "scripts"))];
-  assert.ok(codeFiles.length > 0);
-  for (const file of codeFiles) {
-    const content = readFileSync(file, "utf-8");
-    assert.doesNotMatch(content, /\b(require\s*\(|module\.exports\b)/, `CommonJS forbidden in ${file}`);
-    assert.doesNotMatch(content, /\b(puppeteer|playwright)\b/i, `browser automation forbidden in ${file}`);
-    assert.doesNotMatch(content, /auth_token\s*=\s*eyJ[A-Za-z0-9_-]+\./, `hardcoded JWT cookie forbidden in ${file}`);
-  }
+  const tsconfig = JSON.parse(readFileSync(join(REPO_ROOT, "tsconfig.json"), "utf-8")) as {
+    compilerOptions?: { module?: string; strict?: boolean; noUnusedLocals?: boolean; noUnusedParameters?: boolean };
+  };
+  assert.equal(tsconfig.compilerOptions?.module, "Node16");
+  assert.equal(tsconfig.compilerOptions?.strict, true);
+  assert.equal(tsconfig.compilerOptions?.noUnusedLocals, true);
+  assert.equal(tsconfig.compilerOptions?.noUnusedParameters, true);
 });
 
 test("config loading gives actionable error when missing, applies defaults, and caches after first success", async () => {

@@ -211,4 +211,40 @@ test("read-only CLI validates subcommands and tool schemas cleanly", async () =>
       return true;
     },
   );
+
+  // Happy-path end-to-end CLI execution prints parsed JSON to stdout using mocked fetch preload.
+  const preloadPath = join(tempHome, "mock-fetch.mjs");
+  writeFileSync(
+    preloadPath,
+    `globalThis.fetch = async (url) => {
+      const u = String(url);
+      if (u.includes("/self/notifications")) {
+        return Response.json({
+          has_more: false,
+          messages: [{ id: "cli-n1", action: "mention-post", unread: true, metadata: { data: JSON.stringify({ text: "ping" }) } }],
+        });
+      }
+      if (u.includes("/get-billing-products-data")) {
+        return Response.json({
+          billing_products: [{ id: "p1", currency: "usd", amount: 5000, recurring_interval: "month", metadata: { membership_count: 4 } }],
+        });
+      }
+      return new Response("unexpected", { status: 500 });
+    };`,
+  );
+
+  const notifRun = await execFileAsync(process.execPath, ["--import", preloadPath, cliPath, "notifications", '{"unread_only":true}'], {
+    env: { ...process.env, HOME: tempHome },
+  });
+  const notifOut = JSON.parse(notifRun.stdout);
+  assert.equal(notifOut.notifications.length, 1);
+  assert.equal(notifOut.notifications[0].id, "cli-n1");
+  assert.equal(notifOut.notifications[0].category, "mention");
+
+  const revRun = await execFileAsync(process.execPath, ["--import", preloadPath, cliPath, "revenue", '{"groupId":"grp-cli"}'], {
+    env: { ...process.env, HOME: tempHome },
+  });
+  const revOut = JSON.parse(revRun.stdout);
+  assert.equal(revOut.mrr_gross, 200);
+  assert.equal(revOut.paying_memberships, 4);
 });

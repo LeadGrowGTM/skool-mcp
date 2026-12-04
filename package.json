@@ -9,7 +9,7 @@
   },
   "scripts": {
     "build": "tsc",
-    "typecheck:tests": "tsc --noEmit --noUnusedLocals --noUnusedParameters --target ES2022 --module Node16 --moduleResolution Node16 --strict --skipLibCheck --allowImportingTsExtensions tests/*.test.ts",
+    "typecheck:tests": "tsc -p tsconfig.tests.json",
     "pretest": "npm run build && npm run typecheck:tests",
     "test": "tsx --test tests/*.test.ts",
     "start": "node dist/index.js",

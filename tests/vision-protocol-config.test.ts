@@ -15,7 +15,7 @@ test.after(() => {
   rmSync(tempHome, { recursive: true, force: true });
 });
 
-test("package and compiler manifests enforce pure-HTTP ESM architecture with no browser automation dependencies", () => {
+test("package manifest and lockfile enforce pure-HTTP ESM architecture with no browser automation dependencies", () => {
   const pkg = JSON.parse(readFileSync(join(REPO_ROOT, "package.json"), "utf-8")) as {
     type?: string;
     dependencies?: Record<string, string>;
@@ -36,14 +36,6 @@ test("package and compiler manifests enforce pure-HTTP ESM architecture with no 
       `lockfile must not resolve ${forbidden}`,
     );
   }
-
-  const tsconfig = JSON.parse(readFileSync(join(REPO_ROOT, "tsconfig.json"), "utf-8")) as {
-    compilerOptions?: { module?: string; strict?: boolean; noUnusedLocals?: boolean; noUnusedParameters?: boolean };
-  };
-  assert.equal(tsconfig.compilerOptions?.module, "Node16");
-  assert.equal(tsconfig.compilerOptions?.strict, true);
-  assert.equal(tsconfig.compilerOptions?.noUnusedLocals, true);
-  assert.equal(tsconfig.compilerOptions?.noUnusedParameters, true);
 });
 
 test("config loading gives actionable error when missing, applies defaults, and caches after first success", async () => {

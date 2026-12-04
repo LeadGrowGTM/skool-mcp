@@ -56,9 +56,9 @@ test("README.md documents every read-only CLI subcommand advertised by scripts/s
   const subcommands = match[1].split("|");
   assert.deepEqual(subcommands, ["notifications", "channels", "messages", "payouts", "revenue"]);
 
-  for (const sub of subcommands) {
-    assert.ok(readme.includes(sub), `README.md must document CLI subcommand ${sub}`);
-  }
+  const readmeUsage = readme.match(/node scripts\/skool-read\.mjs <([^>]+)>/);
+  assert.ok(readmeUsage, "README.md must document the skool-read.mjs usage line");
+  assert.deepEqual(readmeUsage[1].split("|").sort(), [...subcommands].sort());
 });
 
 test("maintained markdown docs contain no em dashes (U+2014)", () => {

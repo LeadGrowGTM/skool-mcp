@@ -19,7 +19,7 @@ This repository contains no `AGENTS.md`, `CLAUDE.md`, `.cursor/rules`, or `.agen
 | File | Bytes Before | Bytes After | Classification | Final Disposition and Rationale |
 | --- | ---: | ---: | --- | --- |
 | `README.md` | 6,555 | 3,755 | Mix of setup/CLI/tools, guard-rails, and drifted dotted tool names | **Kept (shrunk -42.7%)**: fixed all dotted names (`skool.*` -> `skool_*`), added missing `skool_community_labels`, preserved concise guard-rails, enforced parity via `tests/vision-docs-parity.test.ts` |
-| `SPEC.md` | 4,136 | 0 | Restates `package.json`, obsolete pre-build spec (`skool.discover`, `communitySlug`), 3 mechanically enforceable `DO NOT` rules | **Deleted**: `DO NOT` rules converted to `tests/vision-protocol-config.test.ts`; failed pre-registered ablation rule (A vs B) |
+| `SPEC.md` | 4,136 | 0 | Restates `package.json`, obsolete pre-build spec (`skool.discover`, `communitySlug`), 3 mechanically enforceable `DO NOT` rules | **Deleted**: Puppeteer/Playwright and ESM-only `DO NOT` rules converted to `tests/vision-protocol-config.test.ts`; the no-hardcoded-cookies rule kept as a prose guard-rail in `README.md`; failed pre-registered ablation rule (A vs B) |
 | `API-DISCOVERY.md` | 5,183 | 0 | Restates `src/client.ts`, stale `POST /posts` notes, hardcoded IDs, plus upstream route/gotcha notes | **Deleted**: distilled version (Condition B) failed pre-registered ablation rule vs Condition C (median 96.0 vs 97.0) |
 | `docs/state/README.md` | 6,404 | 0 | Restates `src/index.ts` and module layout; outdated notes | **Deleted**: behaviors enforced by vision tests; **never opened** (0/3 in Condition A); failed ablation |
 | `docs/state/api2-write.md` | 6,298 | 0 | Line-by-line restatement of `client.ts`, `posts.ts`, `images.ts`, `videos.ts` | **Deleted**: enforced by `tests/posts.test.ts` and `tests/vision-protocol-config.test.ts`; **never opened** (0/3 in Condition A); failed ablation |
@@ -92,14 +92,15 @@ Total completely unopened prose in Condition A: **20,047 bytes** (45.4% of origi
 
 ## 5. Guard-Rails Kept
 
-All guard-rail rules were preserved (shortened, never removed) in `README.md` and backed by executable tests:
+All guard-rail rules were preserved (shortened, never removed) in `README.md`. Tests back the parts that are executable; the rest stay as prose guard-rails:
 - Read-only enforcement (`GET`-only) for notifications, chat, and billing tools (`tests/vision-readonly-domains.test.ts`).
 - Explicit `groupId` requirement and omission of bank account details on billing tools (`tests/vision-readonly-domains.test.ts`).
-- Cookie/credential safety: no hardcoded session cookies/JWTs in source, config loaded only from `~/.config/skool-mcp/config.json`, no `Cookie` header on pre-signed uploads (`tests/vision-protocol-config.test.ts`, `tests/posts.test.ts`).
-- No live Skool calls in tests; pure HTTP and ES modules only (`tests/vision-protocol-config.test.ts`).
+- Cookie/credential safety: config loaded only from `~/.config/skool-mcp/config.json` and no `Cookie` header on pre-signed uploads (`tests/vision-protocol-config.test.ts`, `tests/posts.test.ts`). No hardcoded session cookies/JWTs in source is a prose guard-rail only.
+- Pure HTTP and ES modules only, no browser-automation dependencies (`tests/vision-protocol-config.test.ts`).
+- No live Skool calls in tests is a prose guard-rail only.
 
 ## 6. Recurring Failure Modes Converted to Checks (Not Prose)
 
 The blinded Codex judge flagged two recurring gaps across replicates:
-1. **Unused imports left in test files (5/9 runs: A-3, B-2, C-1, C-2, C-3)**: `tsconfig.json` previously checked only `src/**/*` without `noUnusedLocals`. Converted into compiler checks: enabled `noUnusedLocals` and `noUnusedParameters` in `tsconfig.json` and added `typecheck:tests` to `package.json` `pretest`, so `npm test` now rejects unused imports in both `src/` and `tests/`.
+1. **Unused imports left in test files (5/9 runs: A-3, B-2, C-1, C-2, C-3)**: `tsconfig.json` previously checked only `src/**/*` without `noUnusedLocals`. Converted into compiler checks: enabled `noUnusedLocals` and `noUnusedParameters` in `tsconfig.json`, added `tsconfig.tests.json` (extends it for `tests/`) and a `typecheck:tests` script (`tsc -p tsconfig.tests.json`) to `package.json` `pretest`, so `npm test` now rejects unused imports in both `src/` and `tests/`.
 2. **Missing happy-path CLI end-to-end test pattern (7/9 runs)**: Added a mocked-fetch `--import` preload happy-path CLI test in `tests/vision-mcp-cli.test.ts` exercising real `scripts/skool-read.mjs notifications` and `revenue` stdout JSON end-to-end.

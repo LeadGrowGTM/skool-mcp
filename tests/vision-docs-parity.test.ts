@@ -30,9 +30,11 @@ test("README.md public tool reference matches live MCP server tool registration 
   const readme = readFileSync(join(REPO_ROOT, "README.md"), "utf-8");
   assert.ok(liveTools.length >= 19, `expected at least 19 live tools, found ${liveTools.length}`);
 
-  for (const name of liveTools) {
-    assert.ok(readme.includes(`\`${name}\``), `README.md must document live MCP tool \`${name}\``);
-  }
+  // Only the "## Tools" reference counts: guard-rail prose elsewhere also names some tools
+  // and must not mask a tool dropped from the reference list.
+  const toolsSection = readme.split(/^## Tools\s*$/m)[1]?.split(/^## /m)[0] ?? "";
+  const documented = [...toolsSection.matchAll(/^- `([a-z0-9_]+)`/gm)].map((m) => m[1]).sort();
+  assert.deepEqual(documented, liveTools, "README.md ## Tools list must match live MCP tool registration");
 
   // Reject legacy dotted tool names (e.g. skool.posts.list, skool.request, skool.discover).
   const dotted = readme.match(/\bskool\.[a-z]+(?:\.[a-z]+)*/g) ?? [];

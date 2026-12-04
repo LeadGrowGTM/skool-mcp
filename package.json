@@ -9,6 +9,8 @@
   },
   "scripts": {
     "build": "tsc",
+    "typecheck:tests": "tsc -p tsconfig.tests.json",
+    "pretest": "npm run build && npm run typecheck:tests",
     "test": "tsx --test tests/*.test.ts",
     "start": "node dist/index.js",
     "dev": "tsx src/index.ts"

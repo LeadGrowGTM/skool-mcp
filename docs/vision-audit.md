@@ -10,7 +10,7 @@ Derived from `README.md` and `SPEC.md`, `skool-mcp` exists to deliver five core 
 4. **Validated Community Write Flows with Preflight Guards (Posts, Comments, Images, Videos)**: Emit Skool `api2` snake_case payloads (`POST /posts?notify=false&follow=true` for generic posts; `POST /posts` with `post_type: "comment"` and `parent_id`/`root_id` for comments), reject invalid video links, over-cap counts, bad extensions, empty/missing files, and >=30GB videos before any HTTP call, and report bounded image upload statuses (`processed`, `stillProcessing`, `statusUnknown`).
 5. **Community, Member, Classroom, and Discovery Operations with Slug Resolution and Error Surfacing**: Resolve `community || defaultCommunity` and fail clearly before HTTP when neither is set, route `skool_courses_list` to `api2` when `groupId` is given vs Next.js otherwise, support member tab filtering and pending/approve/reject flows, format `skool_request` output cleanly, and surface non-ok HTTP status codes and body snippets clearly.
 
-Vision and contract tests enforcing these outcomes live in `tests/vision-mcp-cli.test.ts`, `tests/vision-protocol-config.test.ts`, `tests/vision-readonly-domains.test.ts`, `tests/vision-community-classroom-members.test.ts`, `tests/vision-docs-parity.test.ts`, `tests/posts.test.ts`, and `tests/members.test.ts`. Running `npm test` executes `tsc --strict` (`noUnusedLocals`, `noUnusedParameters`) on both `src/` and `tests/` via `pretest`, followed by the full mocked-HTTP and local-stdio test suite.
+Vision and contract tests enforcing these outcomes (except the no-hardcoded-cookies part of outcome 2, which is a prose guard-rail in `README.md`) live in `tests/vision-mcp-cli.test.ts`, `tests/vision-protocol-config.test.ts`, `tests/vision-readonly-domains.test.ts`, `tests/vision-community-classroom-members.test.ts`, `tests/vision-docs-parity.test.ts`, `tests/posts.test.ts`, and `tests/members.test.ts`. Running `npm test` executes `tsc --strict` (`noUnusedLocals`, `noUnusedParameters`) on both `src/` and `tests/` via `pretest`, followed by the full mocked-HTTP and local-stdio test suite.
 
 ## 2. Inventory of Agent-Facing & Architecture/Spec Text (Before vs After)
 
@@ -47,7 +47,7 @@ One realistic two-part feature PR spanning both Skool upstreams, MCP registratio
 ### Pre-Registered Prune Rule (Written Before Running)
 - **A vs B**: Drop the extra prose in A (`SPEC.md`, `docs/state/*.md`, verbose `API-DISCOVERY.md`) unless Condition A's median blinded judge score beats Condition B's median by at least **+2.0 points** AND Condition A's automated probe pass rate is >= Condition B's.
 - **B vs C**: Drop the remaining extra doc in B (distilled `API-DISCOVERY.md`) unless Condition B's median blinded judge score beats Condition C's median by at least **+2.0 points** AND Condition B's automated probe pass rate is >= Condition C's.
-- **Guard-rails**: Never pruned regardless of ablation score; kept concise in root `README.md` and enforced by automated tests.
+- **Guard-rails**: Never pruned regardless of ablation score; kept concise in root `README.md` and enforced by automated tests where executable; the no-hardcoded-cookies and no-live-Skool-calls guard-rails stay as prose only (see section 5).
 
 ## 4. Blinded Ablation Results
 

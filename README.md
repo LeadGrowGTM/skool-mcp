@@ -85,7 +85,7 @@ mcporter add skool --command "node /path/to/skool-mcp/dist/index.js" --transport
 - `skool_chat_channels` - List DM channels with `offset`, `limit`, `unread_only`, and `include_last_message`.
 - `skool_chat_messages` - Read DM messages oldest-first with `before_message_id` pagination.
 - `skool_payouts` - Read balances, payout status, and transfer history (explicit `groupId`).
-- `skool_revenue` - Read membership prices, active counts, and gross MRR (explicit `groupId`).
+- `skool_revenue` - Read membership prices, active counts, and gross MRR (explicit `groupId`); counts and totals are null, not 0, when Skool omits them.
 
 ## Read-Only CLI
 

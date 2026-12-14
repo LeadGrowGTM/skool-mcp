@@ -34,10 +34,12 @@ test("reports unavailable, never zero, when no price carries membership_count", 
   assert.deepEqual(rev.prices.map((p: any) => [p.memberships, p.mrr]), [[null, null], [null, null]]);
 });
 
-test("reports unavailable when Skool returns no prices", async () => {
+test("reports an observed zero when Skool returns no prices", async () => {
   const rev = await revenue([]);
-  assert.equal(rev.paying_memberships, null);
-  assert.equal(rev.mrr_gross, null);
+  assert.equal(rev.paying_memberships, 0);
+  assert.equal(rev.mrr_gross, 0);
+  assert.equal(rev.counts_unavailable, undefined);
+  assert.equal(rev.counts_incomplete, undefined);
 });
 
 test("reports totals without a warning when counts are present, including a real zero", async () => {

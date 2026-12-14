@@ -67,9 +67,9 @@ export const revenueTool = {
       return { id: p.id, currency: p.currency, amount: amt, interval: p.recurring_interval ?? "one_time", memberships: n, mrr: n === null ? null : Math.round(monthly * n * 100) / 100 };
     });
     const missing = prices.filter((p) => p.memberships === null).map((p) => p.id);
-    const unavailable = missing.length === prices.length;
+    const unavailable = missing.length > 0 && missing.length === prices.length;
     // With counts missing, a zero sum was never observed, so report it as unknown.
-    const total = (sum: number) => (unavailable || (missing.length > 0 && sum === 0) ? null : sum);
+    const total = (sum: number) => (missing.length > 0 && sum === 0 ? null : sum);
     const mrr = total(Math.round(prices.reduce((s, p) => s + (p.mrr ?? 0), 0) * 100) / 100);
     const paying = total(prices.reduce((s, p) => s + (p.memberships ?? 0), 0));
     const warning = unavailable

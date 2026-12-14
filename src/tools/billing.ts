@@ -51,7 +51,8 @@ export const revenueTool = {
   name: "skool_revenue",
   description:
     "Read-only Skool revenue snapshot for a group you own: each membership price with its active membership count, and MRR " +
-    "computed from those (annual prices divided by 12). Gross, before Skool/Stripe fees.",
+    "computed from those (annual prices divided by 12). Gross, before Skool/Stripe fees. " +
+    "Counts Skool does not return are null (see counts_unavailable / counts_incomplete), never 0.",
   inputSchema: { groupId: z.string() },
   async handler(args: { groupId: string }) {
     const d = (await api2Request(`/groups/${args.groupId}/get-billing-products-data`, {
@@ -59,13 +60,23 @@ export const revenueTool = {
       queryParams: { product_type: "membership" },
     })) as { billing_products?: { id: string; currency: string; amount: number; recurring_interval?: string; metadata?: { membership_count?: number } }[] };
     const prices = (d.billing_products ?? []).map((p) => {
-      const n = p.metadata?.membership_count ?? 0;
+      const count = p.metadata?.membership_count;
+      const n = typeof count === "number" ? count : null;
       const amt = p.amount / 100;
       const monthly = p.recurring_interval === "year" ? amt / 12 : p.recurring_interval === "month" ? amt : 0;
-      return { id: p.id, currency: p.currency, amount: amt, interval: p.recurring_interval ?? "one_time", memberships: n, mrr: Math.round(monthly * n * 100) / 100 };
+      return { id: p.id, currency: p.currency, amount: amt, interval: p.recurring_interval ?? "one_time", memberships: n, mrr: n === null ? null : Math.round(monthly * n * 100) / 100 };
     });
-    const mrr = Math.round(prices.reduce((s, p) => s + p.mrr, 0) * 100) / 100;
-    const paying = prices.reduce((s, p) => s + p.memberships, 0);
-    return JSON.stringify({ as_of: new Date().toISOString(), currency: prices[0]?.currency ?? "usd", paying_memberships: paying, mrr_gross: mrr, prices }, null, 2);
+    const missing = prices.filter((p) => p.memberships === null).map((p) => p.id);
+    const unavailable = missing.length === prices.length;
+    // With counts missing, a zero sum was never observed, so report it as unknown.
+    const total = (sum: number) => (unavailable || (missing.length > 0 && sum === 0) ? null : sum);
+    const mrr = total(Math.round(prices.reduce((s, p) => s + (p.mrr ?? 0), 0) * 100) / 100);
+    const paying = total(prices.reduce((s, p) => s + (p.memberships ?? 0), 0));
+    const warning = unavailable
+      ? { counts_unavailable: "counts unavailable from Skool billing data: no price carries metadata.membership_count" }
+      : missing.length > 0
+        ? { counts_incomplete: "some prices lack metadata.membership_count; totals cover only prices with counts", prices_missing_counts: missing }
+        : {};
+    return JSON.stringify({ as_of: new Date().toISOString(), currency: prices[0]?.currency ?? "usd", paying_memberships: paying, mrr_gross: mrr, ...warning, prices }, null, 2);
   },
 };

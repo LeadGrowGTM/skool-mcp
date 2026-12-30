@@ -7,6 +7,28 @@ let buildIdCache: { id: string; fetchedAt: number } | null = null;
 const BUILD_ID_TTL = 30 * 60 * 1000; // 30 minutes
 
 /**
+ * The only place the saved sign-in joins a request, so no caller can send it outside Skool.
+ * A redirect that leaves the host is followed without it: Node's fetch drops the Cookie header there
+ * since 18.18.2 and 20.8.1 (CVE-2023-45143), which is why package.json sets that floor.
+ */
+async function skoolFetch(
+  url: string,
+  config: SkoolConfig,
+  init: RequestInit & { headers?: Record<string, string> } = {},
+): Promise<Response> {
+  const { protocol, host, hostname } = new URL(url);
+  if (protocol !== "https:" || !(hostname === "skool.com" || hostname.endsWith(".skool.com"))) {
+    throw new Error(
+      `Refused to send the Skool sign-in to ${protocol}//${host}: only https://skool.com and its subdomains may receive it`,
+    );
+  }
+  return fetch(url, {
+    ...init,
+    headers: { "User-Agent": USER_AGENT, ...init.headers, Cookie: config.cookies },
+  });
+}
+
+/**
  * Fetch the Next.js buildId from any Skool page by parsing __NEXT_DATA__.
  */
 export async function getBuildId(config: SkoolConfig): Promise<string> {
@@ -14,12 +36,7 @@ export async function getBuildId(config: SkoolConfig): Promise<string> {
     return buildIdCache.id;
   }
 
-  const res = await fetch(config.baseUrl, {
-    headers: {
-      "User-Agent": USER_AGENT,
-      Cookie: config.cookies,
-    },
-  });
+  const res = await skoolFetch(config.baseUrl, config);
 
   if (!res.ok) {
     throw new Error(`Failed to fetch Skool homepage for buildId: ${res.status}`);
@@ -53,13 +70,7 @@ export async function nextDataRequest(
     }
   }
 
-  const res = await fetch(url.toString(), {
-    headers: {
-      "User-Agent": USER_AGENT,
-      Cookie: config.cookies,
-      Accept: "application/json",
-    },
-  });
+  const res = await skoolFetch(url.toString(), config, { headers: { Accept: "application/json" } });
 
   if (!res.ok) {
     const body = await res.text().catch(() => "");
@@ -92,8 +103,6 @@ export async function api2Request(
   }
 
   const headers: Record<string, string> = {
-    "User-Agent": USER_AGENT,
-    Cookie: config.cookies,
     Accept: "application/json",
     Origin: "https://www.skool.com",
     Referer: "https://www.skool.com/",
@@ -103,7 +112,7 @@ export async function api2Request(
     headers["Content-Type"] = "application/json";
   }
 
-  const res = await fetch(url.toString(), {
+  const res = await skoolFetch(url.toString(), config, {
     method,
     headers,
     body: body ? JSON.stringify(body) : undefined,
@@ -158,14 +167,13 @@ export async function rawRequest(
   const config = await loadConfig();
   const { method = "GET", headers: extraHeaders = {}, body } = options;
 
-  const res = await fetch(url, {
+  if (Object.keys(extraHeaders).some((name) => name.toLowerCase() === "cookie")) {
+    throw new Error("Refused a custom Cookie header: the saved Skool sign-in is the only cookie sent");
+  }
+
+  const res = await skoolFetch(url, config, {
     method,
-    headers: {
-      "User-Agent": USER_AGENT,
-      Cookie: config.cookies,
-      Accept: "application/json",
-      ...extraHeaders,
-    },
+    headers: { Accept: "application/json", ...extraHeaders },
     body: body || undefined,
   });
 

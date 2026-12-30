@@ -51,13 +51,13 @@ mcporter add skool --command "node /path/to/skool-mcp/dist/index.js" --transport
 
 - **Read-only domains**: `skool_notifications`, `skool_chat_channels`, `skool_chat_messages`, `skool_payouts`, and `skool_revenue` must stay strictly `GET`-only. Never mark items read, send messages, react, trigger payouts, or alter billing settings.
 - **Billing privacy and scope**: `skool_payouts` and `skool_revenue` require an explicit `groupId` (never fall back to `defaultCommunity`) and must omit bank account details.
-- **Credential safety**: Never hardcode or commit session cookies; read only from `~/.config/skool-mcp/config.json`. Never send the `Cookie` header to pre-signed upload URLs.
+- **Credential safety**: Never hardcode or commit session cookies; read only from `~/.config/skool-mcp/config.json`. The session cookie goes only to `https://skool.com` and its subdomains: any other address, including one set as `baseUrl`, is refused before a request leaves. Never send the `Cookie` header to pre-signed upload URLs.
 - **No live Skool calls in tests**: Write tools (including `skool_posts_upload_video`) mutate live Skool when authenticated. All tests must use mocked HTTP or local fixtures.
 
 ## Tools
 
 ### Discovery
-- `skool_request` - Make an arbitrary authenticated HTTP request to a Skool URL.
+- `skool_request` - Make an arbitrary authenticated HTTP request to a Skool URL. Refuses other addresses and a custom `Cookie` header.
 
 ### Community
 - `skool_community_info` - Get community details (name, description, member count, settings).

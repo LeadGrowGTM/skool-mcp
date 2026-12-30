@@ -91,7 +91,7 @@ test("client protocol fidelity: buildId 30m cache & expiry, fixed api2 host head
       const headers = (init.headers ?? {}) as Record<string, string>;
       calls.push({ url, method, headers, body: init.body });
 
-      if (url === "https://www.skool.com" || url === "https://custom.example.test") {
+      if (url === "https://www.skool.com" || url === "https://custom.skool.com") {
         homepageHits++;
         if (homepageShouldFail) return new Response("upstream down", { status: 503 });
         return new Response(`<script>{"buildId":"b-${homepageHits}"}</script>`, { status: 200 });
@@ -111,7 +111,7 @@ test("client protocol fidelity: buildId 30m cache & expiry, fixed api2 host head
       return Response.json({ pageProps: { ok: true } });
     }) as typeof fetch;
 
-    const cfg = { cookies: "auth_token=first-cookie", defaultCommunity: "", baseUrl: "https://custom.example.test" };
+    const cfg = { cookies: "auth_token=first-cookie", defaultCommunity: "", baseUrl: "https://custom.skool.com" };
     assert.equal(await client.getBuildId(cfg), "b-1");
     // Fresh within 30 minutes: reuses cache without hitting homepage again.
     now += 29 * 60 * 1000;

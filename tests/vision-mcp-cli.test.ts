@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
+import { pathToFileURL } from "node:url";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 
@@ -35,8 +36,9 @@ const EXPECTED_TOOLS = [
 ];
 
 let server: Server;
-let baseUrl = "";
+let standInUrl = "";
 let tempHome = "";
+let routePath = "";
 const receivedRequests: { method: string; url: string; headers: IncomingMessage["headers"] }[] = [];
 
 before(async () => {
@@ -92,7 +94,7 @@ before(async () => {
   });
   const addr = server.address();
   assert(addr && typeof addr === "object");
-  baseUrl = `http://127.0.0.1:${addr.port}`;
+  standInUrl = `http://127.0.0.1:${addr.port}`;
 
   tempHome = mkdtempSync(join(tmpdir(), "skool-mcp-vision-stdio-"));
   mkdirSync(join(tempHome, ".config", "skool-mcp"), { recursive: true });
@@ -101,8 +103,21 @@ before(async () => {
     JSON.stringify({
       cookies: "auth_token=vision-session-jwt",
       defaultCommunity: "demo-club",
-      baseUrl,
+      baseUrl: "https://www.skool.com",
     }),
+  );
+
+  // The server sends its sign-in only to Skool, so the spawned process keeps Skool's address and this
+  // preload carries it to the stand-in. Any other address throws, so a test can never call Skool itself.
+  routePath = join(tempHome, "route-to-stand-in.mjs");
+  writeFileSync(
+    routePath,
+    `const send = globalThis.fetch;
+    globalThis.fetch = async (url, init) => {
+      const { origin, href } = new URL(url);
+      if (origin !== "https://www.skool.com") throw new Error("no stand-in for " + origin);
+      return send(href.replace(origin, ${JSON.stringify(standInUrl)}), init);
+    };`,
   );
 });
 
@@ -114,7 +129,7 @@ after(async () => {
 test("MCP server over stdio exposes every registered tool and serves real end-to-end tool calls", async () => {
   const transport = new StdioClientTransport({
     command: process.execPath,
-    args: [join(REPO_ROOT, "dist", "index.js")],
+    args: ["--import", pathToFileURL(routePath).href, join(REPO_ROOT, "dist", "index.js")],
     env: { ...process.env, HOME: tempHome },
     stderr: "pipe",
   });
@@ -151,14 +166,14 @@ test("MCP server over stdio exposes every registered tool and serves real end-to
     const postsParsed = JSON.parse((postsResult.content as { type: string; text: string }[])[0].text);
     assert.equal(postsParsed.postTrees[0].post.name, "welcome");
     assert.equal(receivedRequests.length, 3);
-    const postsUrl = new URL(receivedRequests[2].url, baseUrl);
+    const postsUrl = new URL(receivedRequests[2].url, standInUrl);
     assert.equal(postsUrl.searchParams.get("p"), "2");
     assert.equal(postsUrl.searchParams.get("s"), "top");
 
     // Arbitrary discovery call formats HTTP status, headers, and pretty-printed JSON.
     const reqResult = await client.callTool({
       name: "skool_request",
-      arguments: { url: `${baseUrl}/health-check`, method: "GET", headers: { "x-custom": "probe" } },
+      arguments: { url: "https://www.skool.com/health-check", method: "GET", headers: { "x-custom": "probe" } },
     });
     const reqText = (reqResult.content as { type: string; text: string }[])[0].text;
     assert.match(reqText, /^HTTP 200/);
@@ -233,7 +248,7 @@ test("read-only CLI validates subcommands and tool schemas cleanly", async () =>
     };`,
   );
 
-  const notifRun = await execFileAsync(process.execPath, ["--import", preloadPath, cliPath, "notifications", '{"unread_only":true}'], {
+  const notifRun = await execFileAsync(process.execPath, ["--import", pathToFileURL(preloadPath).href, cliPath, "notifications", '{"unread_only":true}'], {
     env: { ...process.env, HOME: tempHome },
   });
   const notifOut = JSON.parse(notifRun.stdout);
@@ -241,7 +256,7 @@ test("read-only CLI validates subcommands and tool schemas cleanly", async () =>
   assert.equal(notifOut.notifications[0].id, "cli-n1");
   assert.equal(notifOut.notifications[0].category, "mention");
 
-  const revRun = await execFileAsync(process.execPath, ["--import", preloadPath, cliPath, "revenue", '{"groupId":"grp-cli"}'], {
+  const revRun = await execFileAsync(process.execPath, ["--import", pathToFileURL(preloadPath).href, cliPath, "revenue", '{"groupId":"grp-cli"}'], {
     env: { ...process.env, HOME: tempHome },
   });
   const revOut = JSON.parse(revRun.stdout);

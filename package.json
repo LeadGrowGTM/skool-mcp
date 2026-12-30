@@ -4,6 +4,9 @@
   "description": "MCP server for Skool.com communities",
   "type": "module",
   "main": "dist/index.js",
+  "engines": {
+    "node": "^18.18.2 || >=20.8.1"
+  },
   "bin": {
     "skool-mcp": "dist/index.js"
   },

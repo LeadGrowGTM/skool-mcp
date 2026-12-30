@@ -7,7 +7,7 @@ import { join } from 'node:path';
 const home = mkdtempSync(join(tmpdir(), 'members-test-'));
 process.env.HOME = home;
 mkdirSync(join(home, '.config', 'skool-mcp'), { recursive: true });
-writeFileSync(join(home, '.config', 'skool-mcp', 'config.json'), JSON.stringify({ defaultCommunity: 'fixture', baseUrl: 'https://example.test' }));
+writeFileSync(join(home, '.config', 'skool-mcp', 'config.json'), JSON.stringify({ defaultCommunity: 'fixture', baseUrl: 'https://www.skool.com' }));
 
 test('member tabs request the selected tab and retain its own results', async () => {
   const urls: URL[] = [];

@@ -12,6 +12,11 @@ const CONFIG_PATH = join(homedir(), ".config", "skool-mcp", "config.json");
 
 let cached: SkoolConfig | null = null;
 
+/** For the hosted Worker, which has secrets and no config file. */
+export function useConfig(config: SkoolConfig): void {
+  cached = config;
+}
+
 export async function loadConfig(): Promise<SkoolConfig> {
   if (cached) return cached;
 

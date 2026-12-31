@@ -6,15 +6,36 @@ const USER_AGENT =
 let buildIdCache: { id: string; fetchedAt: number } | null = null;
 const BUILD_ID_TTL = 30 * 60 * 1000; // 30 minutes
 
+export const SIGN_IN_RUN_OUT = "The Skool sign-in has run out. It has to be renewed before Skool can be used again.";
+
+let hosted: { paceMs: number } | null = null;
+let lastSent = 0;
+
+/** For the hosted Worker: spaces Skool requests, checks every redirect itself and names a refused sign-in. */
+export function useHostedPolicy(policy: { paceMs: number }): void {
+  hosted = policy;
+}
+
+// Spaced from when the last request actually left, so a late timer cannot shorten the next gap.
+// Each caller sleeps on its own timer: a Worker may not await a promise that belongs to another request.
+async function takeSlot(paceMs: number): Promise<void> {
+  for (let wait = lastSent + paceMs - Date.now(); wait > 0; wait = lastSent + paceMs - Date.now()) {
+    await new Promise((resolve) => setTimeout(resolve, wait));
+  }
+  lastSent = Date.now();
+}
+
 /**
  * The only place the saved sign-in joins a request, so no caller can send it outside Skool.
- * A redirect that leaves the host is followed without it: Node's fetch drops the Cookie header there
+ * Locally, a redirect that leaves the host is followed without it: Node's fetch drops the Cookie header there
  * since 18.18.2 and 20.8.1 (CVE-2023-45143), which is why package.json sets that floor.
+ * The Workers runtime is not relied on for that, so hosted redirects come back through this check.
  */
 async function skoolFetch(
   url: string,
   config: SkoolConfig,
   init: RequestInit & { headers?: Record<string, string> } = {},
+  redirects = 0,
 ): Promise<Response> {
   const { protocol, host, hostname } = new URL(url);
   if (protocol !== "https:" || !(hostname === "skool.com" || hostname.endsWith(".skool.com"))) {
@@ -22,10 +43,20 @@ async function skoolFetch(
       `Refused to send the Skool sign-in to ${protocol}//${host}: only https://skool.com and its subdomains may receive it`,
     );
   }
-  return fetch(url, {
+  if (hosted) await takeSlot(hosted.paceMs);
+  const res = await fetch(url, {
     ...init,
     headers: { "User-Agent": USER_AGENT, ...init.headers, Cookie: config.cookies },
+    ...(hosted ? { redirect: "manual" as const } : {}),
   });
+  if (!hosted) return res;
+  if (res.status === 401) throw new Error(SIGN_IN_RUN_OUT);
+  const location = res.status >= 300 && res.status < 400 ? res.headers.get("location") : null;
+  if (location === null) return res;
+  if ((init.method ?? "GET") !== "GET" || redirects >= 5) {
+    throw new Error(`Skool answered with a redirect (${res.status}) that was not followed`);
+  }
+  return skoolFetch(new URL(location, url).toString(), config, init, redirects + 1);
 }
 
 /**

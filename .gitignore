@@ -1,3 +1,6 @@
 node_modules/
 dist/
 .worktrees/
+dist-worker/
+.wrangler/
+.dev.vars

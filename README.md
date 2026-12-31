@@ -47,11 +47,35 @@ Or register with `mcporter`:
 mcporter add skool --command "node /path/to/skool-mcp/dist/index.js" --transport stdio
 ```
 
+## Hosted Worker
+
+`src/worker.ts` serves the same tools as a stateless Cloudflare Worker: streamable HTTP MCP at `/mcp`.
+
+```bash
+npm run build:worker   # bundle only, deploys nothing
+npm run dev:worker     # local workerd; put the secrets in .dev.vars
+```
+
+| Setting | Kind | Value |
+| --- | --- | --- |
+| `SKOOL_COOKIE` | secret | The sign-in, in the same form as `cookies` above |
+| `SKOOL_MCP_KEY` | secret | Clients send it as `Authorization: Bearer <key>`; without it every request gets 401 |
+| `SKOOL_DEFAULT_COMMUNITY` | optional variable | Community slug used when a call names none |
+
+The hosted tool list differs from the local one:
+
+- No `skool_request` and no `skool_posts_upload_video`, and `skool_posts_create` takes no local `images`: a hosted server cannot read the caller's files.
+- `skool_video_upload_start` and `skool_file_upload_start` return a one-time address. The caller PUTs the bytes there itself.
+- `skool_lesson_read`, `skool_lesson_update` and `skool_lesson_set_state` read and change one lesson. An update keeps the video and attachments.
+- `skool_sign_in_status` says whether the sign-in still works and how many days it has left.
+
+Requests to Skool are spaced half a second apart within one Worker instance.
+
 ## Guard-Rails
 
 - **Read-only domains**: `skool_notifications`, `skool_chat_channels`, `skool_chat_messages`, `skool_payouts`, and `skool_revenue` must stay strictly `GET`-only. Never mark items read, send messages, react, trigger payouts, or alter billing settings.
 - **Billing privacy and scope**: `skool_payouts` and `skool_revenue` require an explicit `groupId` (never fall back to `defaultCommunity`) and must omit bank account details.
-- **Credential safety**: Never hardcode or commit session cookies; read only from `~/.config/skool-mcp/config.json`. The session cookie goes only to `https://skool.com` and its subdomains: any other address, including one set as `baseUrl`, is refused before a request leaves. Never send the `Cookie` header to pre-signed upload URLs.
+- **Credential safety**: Never hardcode or commit session cookies; read only from `~/.config/skool-mcp/config.json`, or from the `SKOOL_COOKIE` secret in the Worker. The session cookie goes only to `https://skool.com` and its subdomains: any other address, including one set as `baseUrl`, is refused before a request leaves. Never send the `Cookie` header to pre-signed upload URLs.
 - **No live Skool calls in tests**: Write tools (including `skool_posts_upload_video`) mutate live Skool when authenticated. All tests must use mocked HTTP or local fixtures.
 
 ## Tools

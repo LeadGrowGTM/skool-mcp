@@ -163,7 +163,7 @@ export async function rawRequest(
     headers?: Record<string, string>;
     body?: string;
   } = {},
-): Promise<{ status: number; headers: Record<string, string>; body: string }> {
+): Promise<{ status: number; headers: Record<string, string>; cookieNames: string[]; body: string }> {
   const config = await loadConfig();
   const { method = "GET", headers: extraHeaders = {}, body } = options;
 
@@ -182,7 +182,9 @@ export async function rawRequest(
     // Set-Cookie can carry a renewed sign-in, and what the tool prints stays in agent transcripts.
     if (k !== "set-cookie") responseHeaders[k] = v;
   });
+  // A cookie sent without "name=" is all value, so its text must not pass for a name.
+  const cookieNames = res.headers.getSetCookie().map((line) => /^\s*([^=;]+)=/.exec(line)?.[1].trim() ?? "(unnamed)");
 
   const text = await res.text();
-  return { status: res.status, headers: responseHeaders, body: text };
+  return { status: res.status, headers: responseHeaders, cookieNames, body: text };
 }

@@ -1,5 +1,5 @@
 // Intent: skool_request prints a response's headers without Set-Cookie, so a sign-in that Skool renews
-// never lands in an agent's conversation or its saved transcript.
+// never lands in an agent's conversation or its saved transcript. The cookies are named, so a renewal still shows.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
@@ -21,7 +21,7 @@ test.after(() => {
   rmSync(tempHome, { recursive: true, force: true });
 });
 
-test("skool_request leaves Set-Cookie out of the headers it prints and keeps the others", async () => {
+test("skool_request hides Set-Cookie values, names those cookies and keeps the other headers", async () => {
   const { requestTool } = await import("../src/tools/request.ts");
   // A real server, because fetch keeps repeated Set-Cookie headers apart and only a wire answer shows that.
   const skool = createServer((_req, res) => {
@@ -31,6 +31,7 @@ test("skool_request leaves Set-Cookie out of the headers it prints and keeps the
       "Set-Cookie": [
         "client_id=made-up-visitor; Path=/; Secure; SameSite=Lax",
         "auth_token=made-up-renewed; Path=/; Secure; HttpOnly",
+        "made-up-nameless; Path=/",
       ],
     });
     res.end('{"ok":true}');
@@ -41,7 +42,8 @@ test("skool_request leaves Set-Cookie out of the headers it prints and keeps the
     realFetch(String(input).replace("https://www.skool.com", origin), init)) as typeof fetch;
   try {
     const output = await requestTool.handler({ url: "https://www.skool.com/settings", method: "GET" });
-    assert.doesNotMatch(output, /made-up-renewed|made-up-visitor|set-cookie/i);
+    assert.doesNotMatch(output, /made-up-renewed|made-up-visitor|made-up-nameless|set-cookie/i);
+    assert.match(output, /^Cookies set or cleared \(values hidden\): client_id, auth_token, \(unnamed\)$/m);
     assert.match(output, /^HTTP 200\n/);
     assert.match(output, /"x-request-id": "made-up-request"/);
     assert.match(output, /"ok": true/);

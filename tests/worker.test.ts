@@ -120,7 +120,10 @@ test("updating a lesson keeps its video and attachments, and refuses a stale or 
   assert.equal(updated.failed, false, updated.text);
   assert.equal(skool.lesson.metadata.title, "How to begin");
   assert.equal(skool.lesson.metadata.videoId, "v".repeat(32));
-  assert.deepEqual(JSON.parse(skool.lesson.metadata.resources!), RESOURCES);
+  // Skool keeps attachments a write leaves out only as far as the stand-in knows, so check what was sent.
+  const sent = JSON.parse(writes().at(-1)!.body);
+  assert.equal(sent.update_resources, true);
+  assert.deepEqual(sent.resources, RESOURCES);
 
   assert.equal((await call("skool_lesson_set_state", { ...lessonRef, state: "published" })).failed, false);
   assert.equal(writes().at(-1)?.url, `https://api2.skool.com/courses/${LESSON}/state?state=2`);
@@ -131,6 +134,20 @@ test("updating a lesson keeps its video and attachments, and refuses a stale or 
   // Skool stops a reader that pulls pages quickly, so no two requests leave closer than the pace.
   const gaps = skool.seen.slice(1).map((request, i) => request.at - skool.seen[i].at);
   assert.ok(Math.min(...gaps) >= 450, `requests were ${Math.min(...gaps)}ms apart`);
+});
+
+test("a lesson update writes nothing when it would lose a linked video or a body it was not given", async () => {
+  const skool = stubSkool();
+  const call = await connect(env());
+  const update = () => call("skool_lesson_update", { ...lessonRef, expectedUpdatedAt: skool.lesson.updatedAt, title: "New" });
+
+  skool.lesson.metadata.videoLink = "https://youtu.be/made-up";
+  assert.match((await update()).text, /Nothing was written: this lesson has a linked video/);
+
+  delete skool.lesson.metadata.videoLink;
+  delete skool.lesson.metadata.desc;
+  assert.match((await update()).text, /did not return the lesson's title or body/);
+  assert.deepEqual(skool.seen.filter((request) => request.method !== "GET"), []);
 });
 
 test("the sign-in is not carried along a redirect to another host, nor returned to the caller", async () => {

@@ -66,7 +66,7 @@ The hosted tool list differs from the local one:
 
 - No `skool_request` and no `skool_posts_upload_video`, and `skool_posts_create` takes no local `images`: a hosted server cannot read the caller's files.
 - `skool_video_upload_start` and `skool_file_upload_start` return a one-time address. The caller PUTs the bytes there itself.
-- `skool_lesson_read`, `skool_lesson_update` and `skool_lesson_set_state` read and change one lesson. An update keeps the video and attachments.
+- `skool_lesson_read`, `skool_lesson_update` and `skool_lesson_set_state` read and change one lesson. An update keeps the uploaded video and attachments, and refuses a lesson with a linked video.
 - `skool_sign_in_status` says whether the sign-in still works and how many days it has left.
 
 Requests to Skool are spaced half a second apart within one Worker instance.

@@ -90,8 +90,8 @@ export const lessonReadTool = {
 export const lessonUpdateTool = {
   name: "skool_lesson_update",
   description:
-    "Change a lesson's title and/or body, keeping its video and attachments. Read the lesson first and pass its updatedAt. " +
-    "Members see the change at once on a published lesson.",
+    "Change a lesson's title and/or body, keeping its uploaded video and attachments. Read the lesson first and pass its updatedAt. " +
+    "A lesson with a linked video (videoLink) is not written. Members see the change at once on a published lesson.",
   inputSchema: {
     ...lessonRef,
     expectedUpdatedAt: z.string().min(1).describe("updatedAt from skool_lesson_read; a lesson changed since is not written"),
@@ -107,9 +107,17 @@ export const lessonUpdateTool = {
     if (current.updatedAt !== args.expectedUpdatedAt) {
       throw new Error("Nothing was written: the lesson changed since it was read. Read it again.");
     }
+    // The field a write takes for a linked video is not known, so the link cannot be sent back.
+    if (current.metadata.videoLink) {
+      throw new Error("Nothing was written: this lesson has a linked video that a write could remove. Edit it in Skool.");
+    }
     const resources = savedResources(current.metadata);
     const title = args.title ?? current.metadata.title;
-    const desc = args.nodes ? `[v2]${JSON.stringify(args.nodes)}` : (current.metadata.desc ?? "");
+    const desc = args.nodes ? `[v2]${JSON.stringify(args.nodes)}` : current.metadata.desc;
+    // A title or body the page did not return would be written over with nothing.
+    if (typeof title !== "string" || typeof desc !== "string") {
+      throw new Error("Nothing was written: Skool did not return the lesson's title or body. Give both, or edit it in Skool.");
+    }
     const body: Record<string, unknown> = { title, desc };
     // Skool can remove the video from a lesson written without its video_id.
     if (current.metadata.videoId) body.video_id = current.metadata.videoId;

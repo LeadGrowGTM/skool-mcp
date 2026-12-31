@@ -179,7 +179,8 @@ export async function rawRequest(
 
   const responseHeaders: Record<string, string> = {};
   res.headers.forEach((v, k) => {
-    responseHeaders[k] = v;
+    // Set-Cookie can carry a renewed sign-in, and what the tool prints stays in agent transcripts.
+    if (k !== "set-cookie") responseHeaders[k] = v;
   });
 
   const text = await res.text();

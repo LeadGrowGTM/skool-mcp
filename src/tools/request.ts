@@ -26,6 +26,10 @@ export const requestTool = {
       // leave as-is
     }
 
-    return `HTTP ${result.status}\n\nHeaders:\n${JSON.stringify(result.headers, null, 2)}\n\nBody:\n${formattedBody}`;
+    const cookies = result.cookieNames.length
+      ? `\n\nCookies set or cleared (values hidden): ${result.cookieNames.join(", ")}`
+      : "";
+
+    return `HTTP ${result.status}\n\nHeaders:\n${JSON.stringify(result.headers, null, 2)}${cookies}\n\nBody:\n${formattedBody}`;
   },
 };
